@@ -30,3 +30,10 @@ jobs:
 
       - name: Tests
         run: poetry run pytest -q
+
+      - name: Render state diagram
+        # user_flow.puml — реестр состояний, по которому строятся тесты (3xui-shop-63).
+        # Битый синтаксис = карта, которую никто не открывает.
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq plantuml
+          plantuml -checkonly docs/user_flow.puml

@@ -1476,3 +1476,7 @@ msgstr "❌ Server not found."
 #: app/bot/routers/admin_tools/keyboard.py
 msgid "server_management:button:edit_subscription"
 msgstr "🔗 Subscription URL"
+
+#: app/bot/routers/admin_tools/server_handler.py
+msgid "server_management:popup:subscription_url_unreachable"
+msgstr "⚠️ Subscription URL is unreachable (host does not resolve). Server saved — check the address."

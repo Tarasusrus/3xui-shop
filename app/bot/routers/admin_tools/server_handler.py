@@ -19,7 +19,7 @@ from app.bot.utils.constants import (
     SERVER_SUBSCRIPTION_URL_KEY,
 )
 from app.bot.utils.navigation import NavAdminTools
-from app.bot.utils.network import ping_url
+from app.bot.utils.network import ping_url, probe_subscription_url
 from app.bot.utils.subscription_link import (
     SubscriptionUrlError,
     normalize_subscription_base,
@@ -279,6 +279,29 @@ async def message_max_clients(
         )
 
 
+async def _warn_if_subscription_url_unreachable(
+    callback: CallbackQuery,
+    services: ServicesContainer,
+    subscription_url: str | None,
+) -> None:
+    """Дёргает sub-URL и предупреждает админа, если он не отвечает.
+
+    Сохранение не блокирует: панель может отдавать не-200 на голый base без
+    vpn_id. Цель — поймать неотвечающий хост сразу, а не по жалобе клиента.
+    """
+    if not subscription_url:
+        return
+
+    status = await probe_subscription_url(subscription_url)
+    logger.info(f"Subscription url probe {subscription_url} -> {status}.")
+
+    if status is None:
+        await services.notification.show_popup(
+            callback=callback,
+            text=_("server_management:popup:subscription_url_unreachable"),
+        )
+
+
 @router.callback_query(AddServerStates.confirmation, IsDev())
 async def callback_confirmation(
     callback: CallbackQuery,
@@ -312,6 +335,11 @@ async def callback_confirmation(
     )
 
     if server:
+        await _warn_if_subscription_url_unreachable(
+            callback=callback,
+            services=services,
+            subscription_url=data.get(SERVER_SUBSCRIPTION_URL_KEY),
+        )
         await services.server_pool.sync_servers()
         await state.set_state(None)
         await callback_server_management(
@@ -464,6 +492,8 @@ async def message_edit_server_subscription(
     if updated:
         await services.server_pool.sync_servers()
         logger.info(f"Dev {user.tg_id} set subscription url {subscription_url} for {server_name}.")
+        status = await probe_subscription_url(subscription_url)
+        logger.info(f"Subscription url probe {subscription_url} -> {status}.")
 
     await services.notification.notify_by_message(
         message=message,

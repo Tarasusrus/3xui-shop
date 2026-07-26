@@ -1491,3 +1491,7 @@ msgstr "❌ Сервер не найден."
 #: app/bot/routers/admin_tools/keyboard.py
 msgid "server_management:button:edit_subscription"
 msgstr "🔗 Sub-ссылка"
+
+#: app/bot/routers/admin_tools/server_handler.py
+msgid "server_management:popup:subscription_url_unreachable"
+msgstr "⚠️ Sub-ссылка не отвечает (хост не резолвится или недоступен). Сервер сохранён — проверь адрес."

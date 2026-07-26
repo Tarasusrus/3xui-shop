@@ -109,6 +109,7 @@ fork
     :Получает client_data из 3x-ui;
     if (Подписка активна?) then (да)
       :Профиль + «Мой ключ»\n«Подключиться»;
+      :Формирует sub-ссылку;
     else (истекла)
       :Профиль + «Купить»\n«Триал» (если доступен);
     endif
@@ -127,33 +128,34 @@ fork again
     |Система|
     :Выбор кол-ва устройств;
     :Выбор длительности\n(цена из плана);
-    :Создаёт Transaction PENDING\npayment_id = sbp_{uuid16};
-    :Реквизиты СБП + кнопка «Я оплатил»;
+    :Создаёт Transaction PENDING\npayment_id = crypto_{invoice_id};
+    :CryptoPay createInvoice\nссылка на оплату (@CryptoBot);
+    note right
+      Прод CryptoPay-only с 3xui-shop-69.
+      SBP отключён, ручной flow — мёртвый код.
+      Poll-based: публичного HTTPS нет,
+      webhook невозможен.
+    end note
 
     |Пользователь|
-    :Нажимает «Я оплатил»;
+    :Оплачивает инвойс в @CryptoBot;
 
     |Система|
-    note right
-      ⚠️ ИСПРАВЛЕНО:
-      1) Валидация payment_id в БД
-      2) Redis SET NX lock
-      3) Кнопка убирается первой
-    end note
-    :Убирает кнопку «Я оплатил»;
-    :Уведомляет администратора\n(payment_id + подтвердить/отклонить);
-
-    |Администратор|
-    if (Решение?) then (Подтвердить)
-      |Система|
+    :Фоновый poller getInvoices (60с);
+    if (Инвойс paid?) then (да)
       :Активирует подписку через 3x-ui;
+      note right
+        ⚠️ ИСПРАВЛЕНО (3xui-shop-68):
+        activation_applied — повтор
+        не начисляет дни дважды
+      end note
       :Transaction -> COMPLETED;
       :Реферальный бонус рефереру\n(если есть реферал + мин. дней);
-      :Пользователю «Оплата принята»;
-    else (Отклонить)
-      |Система|
-      :Transaction -> CANCELED;
-      :Пользователю «Оплата отклонена»;
+      :Формирует sub-ссылку;
+      :Пользователю «Оплата принята» + ссылка;
+    else (истёк / отменён)
+      :Transaction -> EXPIRED / CANCELED;
+      :Пользователю «Оплата не прошла»;
     endif
   else (Назад)
     |Система|
@@ -177,9 +179,73 @@ fork again
   :«Инструкции»;
   |Система|
   :Выбор платформы\n(iOS / Android / Windows);
+  :Формирует sub-ссылку;
   :Ссылка на скачивание +\ndeep-link для подключения;
 
 end fork
+
+' ==========================================
+' ВЫДАЧА SUB-ССЫЛКИ — единая точка (3xui-shop-72)
+' ==========================================
+
+|Система|
+partition "Формирует sub-ссылку" {
+  :VPNService.get_key(user);
+  note right
+    Три входа: профиль, инструкции,
+    сообщение после оплаты.
+    ИНВАРИАНТ: ссылка идентична во всех трёх.
+  end note
+
+  if (У пользователя есть server_id?) then (нет)
+    :Ссылка не выдаётся (None);
+    stop
+  else (да)
+  endif
+
+  if (servers.subscription_url заполнен?) then (да)
+    :База = значение сервера\n(источник истины);
+  else (нет — NULL)
+    :База = hostname панели + env\nWARNING в лог;
+    note right
+      ⚠️ РИСК: hostname панели — IP,
+      TLS у клиента невалиден;
+      env-путь может разойтись
+      с subPath панели (был 404)
+    end note
+  endif
+
+  :build_subscription_url(base, vpn_id);
+
+  if (Данные валидны?) then (нет)
+    :SubscriptionUrlError -> None;
+    note right
+      Битую ссылку не показываем:
+      относительный URL, порт вне
+      диапазона, vpn_id со слэшем
+    end note
+    stop
+  else (да)
+  endif
+
+  |Пользователь|
+  :Импортирует профиль\n(Hiddify / v2rayNG / ...);
+
+  if (Результат импорта?) then (успех)
+    :Профиль добавлен;
+  else (отказ)
+    :«Не удалось добавить профиль»;
+    note right
+      ⚠️ Реальные отказы:
+      1) NXDOMAIN — хост без TLD
+         ('vpn.mcpgate' вместо .org)
+      2) 404 — path разошёлся
+         с subPath панели
+      3) TLS invalid — IP вместо домена
+      4) сервер без subscription_url
+    end note
+  endif
+}
 
 |Пользователь|
 stop
