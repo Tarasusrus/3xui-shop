@@ -22,6 +22,7 @@ apscheduler = "^3.11.0"
 
 [tool.poetry.group.dev.dependencies]
 hypothesis = "^6.0"
+ruff = "^0.11.7"
 pytest = "^9.0"
 pytest-asyncio = "^1.0"
 

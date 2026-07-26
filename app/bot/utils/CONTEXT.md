@@ -18,6 +18,7 @@
 |---|---|
 | `normalize_subscription_base(url)` | канонизирует базовый URL, гарантирует ровно один `/` на конце |
 | `build_subscription_base(panel_host, port, path)` | legacy-режим: схема+hostname из host панели, порт и путь из конфига |
+| `resolve_subscription_base(subscription_url, panel_host, port, path, server_name)` | выбирает источник: значение сервера, иначе legacy + WARNING |
 | `build_subscription_url(base, vpn_id)` | финальная ссылка, ровно один разделитель на стыке |
 | `SubscriptionUrlError` | некорректные входные данные (относительный URL, порт вне диапазона, пустой vpn_id) |
 
@@ -32,7 +33,9 @@
 
 **Откуда взялось (3xui-shop-72/73).** Бот отдавал `https://172.86.123.156:2096/user/<vpn_id>` → 404, потому что host брался у панели (IP, не публичный домен), а `XUI_SUBSCRIPTION_PATH` в проде не задан → дефолт `/user/`, тогда как панель обслуживает `/sub/`. Рабочая ссылка: `https://vpn.mcpgate.org:2096/sub/<vpn_id>`.
 
-**Известное ограничение (снимает 3xui-shop-75).** `build_subscription_base` выводит sub-хост из host панели — это неверно по сути: публичный sub-домен и адрес панели не связаны, а `server_pool` мультисерверный, поэтому глобальный env не может быть источником истины для N серверов. Правильный SoT — колонка `servers.subscription_url` (полный базовый URL строкой); при `NULL` остаётся текущий legacy-путь + WARNING в лог.
+**Источник истины (3xui-shop-75).** `servers.subscription_url` — полный базовый URL строкой, per-server. Глобальный env не может быть истиной: `server_pool` мультисерверный, а адрес панели и публичный sub-эндпоинт не связаны. При `NULL` работает legacy-путь (`build_subscription_base`: hostname панели + порт/путь из env) и пишется WARNING — миграция не должна ронять прод.
+
+`vpn_id` обязан быть одним сегментом пути: слэш или пробел внутри → `SubscriptionUrlError` (битый id либо попытка увести путь выше базы).
 
 ## network.py
 

@@ -11,7 +11,10 @@
 (hostname панели + порт/путь из конфига) — см. 3xui-shop-75.
 """
 
+import logging
 from urllib.parse import urlsplit, urlunsplit
+
+logger = logging.getLogger(__name__)
 
 
 class SubscriptionUrlError(ValueError):
@@ -49,6 +52,31 @@ def build_subscription_base(panel_host: str, port: int, path: str) -> str:
 
     host = f"[{parsed.hostname}]" if ":" in parsed.hostname else parsed.hostname
     return normalize_subscription_base(f"{parsed.scheme}://{host}:{port}/{path.strip('/')}")
+
+
+def resolve_subscription_base(
+    subscription_url: str | None,
+    panel_host: str,
+    port: int,
+    path: str,
+    server_name: str = "?",
+) -> str:
+    """Выбирает базовый sub-URL: сначала значение сервера, иначе legacy-режим.
+
+    `servers.subscription_url` — источник истины. Пока он не заполнен, ссылка
+    строится по-старому (hostname панели + порт/путь из конфига) — это рабочий,
+    но неверный по сути путь: адрес панели и публичный sub-эндпоинт не связаны,
+    поэтому каждый такой случай логируется как WARNING.
+    """
+    if subscription_url and subscription_url.strip():
+        return normalize_subscription_base(subscription_url)
+
+    logger.warning(
+        f"Server {server_name} has no subscription_url, "
+        f"falling back to panel host + env ({path!r}:{port}). "
+        f"Link may be wrong — see 3xui-shop-75."
+    )
+    return build_subscription_base(panel_host=panel_host, port=port, path=path)
 
 
 def build_subscription_url(base: str, vpn_id: str) -> str:

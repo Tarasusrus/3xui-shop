@@ -613,6 +613,7 @@ msgstr ""
 "️️️️🌐 <b>Server {server_name}:</b>\n"
 "\n"
 "<b>Host:</b> {host}\n"
+"<b>Subscription:</b> {subscription_url}\n"
 "<b>Status:</b> {status}\n"
 "<b>Clients:</b> {clients}/{max_clients}\n"
 
@@ -1429,3 +1430,49 @@ msgstr ""
 #: app/bot/routers/admin_tools/server_handler.py
 msgid "server_management:popup:host_unreachable"
 msgstr "❌ Could not log in to 3x-ui at this host. Check the scheme (https) and panel base-path (e.g. /xr4admin). Server not added."
+
+#: app/bot/routers/admin_tools/server_handler.py
+msgid "server_management:message:subscription_url"
+msgstr "- subscription url: {server_subscription_url}\n"
+
+#: app/bot/routers/admin_tools/server_handler.py
+msgid "server_management:message:enter_subscription_url"
+msgstr ""
+"<i>Base subscription URL for clients.</i>\n"
+"Detected from panel: <code>{detected}</code>\n"
+"Send <code>{keep}</code> to accept it, or type the full URL "
+"(e.g. <code>https://vpn.example.org:2096/sub/</code>)."
+
+#: app/bot/routers/admin_tools/server_handler.py
+msgid "server_management:message:edit_subscription_url"
+msgstr ""
+"🌐 <b>Server {server_name}</b>\n"
+"\n"
+"Current subscription URL: <code>{current}</code>\n"
+"Detected from panel: <code>{detected}</code>\n"
+"\n"
+"Send <code>{keep}</code> to accept the detected one, or type the full URL."
+
+#: app/bot/routers/admin_tools/server_handler.py
+msgid "server_management:ntf:invalid_subscription_url"
+msgstr "❌ <i>Absolute URL with scheme required, e.g. https://vpn.example.org:2096/sub/</i>"
+
+#: app/bot/routers/admin_tools/server_handler.py
+msgid "server_management:ntf:no_detected_subscription_url"
+msgstr "❌ <i>Panel returned no subURI. Enter the URL manually.</i>"
+
+#: app/bot/routers/admin_tools/server_handler.py
+msgid "server_management:ntf:subscription_url_updated"
+msgstr "✅ <i>Subscription URL updated.</i>"
+
+#: app/bot/routers/admin_tools/server_handler.py
+msgid "server_management:ntf:subscription_url_update_failed"
+msgstr "❌ <i>Failed to update subscription URL.</i>"
+
+#: app/bot/routers/admin_tools/server_handler.py
+msgid "server_management:popup:not_found"
+msgstr "❌ Server not found."
+
+#: app/bot/routers/admin_tools/keyboard.py
+msgid "server_management:button:edit_subscription"
+msgstr "🔗 Subscription URL"

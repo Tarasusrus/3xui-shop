@@ -13,8 +13,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from app.bot.models import ClientData
 from app.bot.utils.subscription_link import (
     SubscriptionUrlError,
-    build_subscription_base,
     build_subscription_url,
+    resolve_subscription_base,
 )
 from app.bot.utils.time import (
     add_days_to_timestamp,
@@ -128,10 +128,12 @@ class VPNService:
             return None
 
         try:
-            base = build_subscription_base(
+            base = resolve_subscription_base(
+                subscription_url=user.server.subscription_url,
                 panel_host=user.server.host,
                 port=self.config.xui.SUBSCRIPTION_PORT,
                 path=self.config.xui.SUBSCRIPTION_PATH,
+                server_name=user.server.name,
             )
             key = build_subscription_url(base=base, vpn_id=user.vpn_id)
         except SubscriptionUrlError as exception:

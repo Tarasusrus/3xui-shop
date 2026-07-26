@@ -12,6 +12,7 @@ from app.bot.utils.subscription_link import (
     build_subscription_base,
     build_subscription_url,
     normalize_subscription_base,
+    resolve_subscription_base,
 )
 
 PANEL_HOST = "https://172.86.123.156:37521/xr4admin"
@@ -121,6 +122,61 @@ def test_userinfo_dropped_from_panel_host() -> None:
     )
     assert base == "https://vpn.example.org:2096/sub/"
     assert "secret" not in base
+
+
+class TestResolveSubscriptionBase:
+    """Источник истины: subscription_url сервера, при NULL — legacy + WARNING."""
+
+    def test_server_value_wins(self) -> None:
+        base = resolve_subscription_base(
+            subscription_url="https://vpn.mcpgate.org:2096/sub/",
+            panel_host=PANEL_HOST,
+            port=2096,
+            path="/user/",
+        )
+        assert base == "https://vpn.mcpgate.org:2096/sub/"
+
+    def test_server_value_normalized(self) -> None:
+        base = resolve_subscription_base(
+            subscription_url="  https://vpn.mcpgate.org:2096/sub  ",
+            panel_host=PANEL_HOST,
+            port=2096,
+            path="/user/",
+        )
+        assert base == "https://vpn.mcpgate.org:2096/sub/"
+
+    @pytest.mark.parametrize("stored", [None, "", "   "])
+    def test_fallback_to_env_when_empty(self, stored: str | None, caplog) -> None:
+        with caplog.at_level("WARNING"):
+            base = resolve_subscription_base(
+                subscription_url=stored,
+                panel_host=PANEL_HOST,
+                port=2096,
+                path="/sub/",
+                server_name="Dallas",
+            )
+        assert base == "https://172.86.123.156:2096/sub/"
+        assert "subscription_url" in caplog.text
+        assert "Dallas" in caplog.text
+
+    def test_fallback_does_not_warn_when_value_present(self, caplog) -> None:
+        with caplog.at_level("WARNING"):
+            resolve_subscription_base(
+                subscription_url="https://vpn.mcpgate.org:2096/sub/",
+                panel_host=PANEL_HOST,
+                port=2096,
+                path="/sub/",
+            )
+        assert caplog.text == ""
+
+    def test_invalid_stored_value_raises(self) -> None:
+        with pytest.raises(SubscriptionUrlError):
+            resolve_subscription_base(
+                subscription_url="vpn.mcpgate.org:2096/sub/",
+                panel_host=PANEL_HOST,
+                port=2096,
+                path="/sub/",
+            )
 
 
 def test_relative_base_rejected() -> None:

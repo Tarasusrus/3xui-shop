@@ -195,6 +195,12 @@ def server_keyboard(server_name: str) -> InlineKeyboardMarkup:
     )
     builder.row(
         InlineKeyboardButton(
+            text=_("server_management:button:edit_subscription"),
+            callback_data=NavAdminTools.EDIT_SERVER_SUBSCRIPTION + f"_{server_name}",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(
             text=_("server_management:button:delete"),
             callback_data=NavAdminTools.DELETE_SERVER + f"_{server_name}",
         )

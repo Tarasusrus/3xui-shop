@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  pull_request:
+  # push в main прогоняется через deploy.yml (job ci) — иначе двойной прогон.
+  workflow_call:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install poetry
+        run: pipx install poetry
+
+      - name: Install dependencies
+        run: poetry install --no-interaction --no-root
+
+      - name: Lint (ruff)
+        run: poetry run ruff check app tests
+
+      - name: Compile locales
+        # .po с битым плейсхолдером роняет бота на старте контейнера, а не в тестах
+        run: poetry run pybabel compile -f -d app/locales -D bot
+
+      - name: Tests
+        run: poetry run pytest -q

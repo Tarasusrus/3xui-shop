@@ -5,7 +5,12 @@ on:
     branches: [main]
 
 jobs:
+  # Гейт: без зелёных ruff+pytest деплой не стартует (3xui-shop-81).
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   deploy:
+    needs: ci
     runs-on: ubuntu-latest
     steps:
       - name: Deploy to server
