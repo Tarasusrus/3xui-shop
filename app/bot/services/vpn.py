@@ -11,7 +11,11 @@ from py3xui import Client, Inbound
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.bot.models import ClientData
-from app.bot.utils.network import extract_base_url
+from app.bot.utils.subscription_link import (
+    SubscriptionUrlError,
+    build_subscription_url,
+    resolve_subscription_base,
+)
 from app.bot.utils.time import (
     add_days_to_timestamp,
     days_to_timestamp,
@@ -123,12 +127,19 @@ class VPNService:
             logger.debug(f"Server ID for user {user.tg_id} not found.")
             return None
 
-        subscription = extract_base_url(
-            url=user.server.host,
-            port=self.config.xui.SUBSCRIPTION_PORT,
-            path=self.config.xui.SUBSCRIPTION_PATH,
-        )
-        key = f"{subscription}{user.vpn_id}"
+        try:
+            base = resolve_subscription_base(
+                subscription_url=user.server.subscription_url,
+                panel_host=user.server.host,
+                port=self.config.xui.SUBSCRIPTION_PORT,
+                path=self.config.xui.SUBSCRIPTION_PATH,
+                server_name=user.server.name,
+            )
+            key = build_subscription_url(base=base, vpn_id=user.vpn_id)
+        except SubscriptionUrlError as exception:
+            logger.error(f"Failed to build subscription key for {user.tg_id}: {exception}")
+            return None
+
         logger.debug(f"Fetched key for {user.tg_id}: {key}.")
         return key
 

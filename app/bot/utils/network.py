@@ -1,5 +1,5 @@
 import time
-from urllib.parse import parse_qs, urljoin, urlparse
+from urllib.parse import parse_qs
 
 import aiohttp
 
@@ -20,7 +20,19 @@ async def ping_url(url: str, timeout: int = 5) -> float | None:
         return None
 
 
-def extract_base_url(url: str, port: int, path: str) -> str:
-    parsed_url = urlparse(url)
-    base_url = f"{parsed_url.scheme}://{parsed_url.hostname}:{port}"
-    return urljoin(base_url, path)
+async def probe_subscription_url(base: str, timeout: int = 5) -> int | None:
+    """HTTP-статус базового sub-URL. None — хост не резолвится / сеть недоступна.
+
+    Используется как предупреждение админу при сохранении сервера: битый хост
+    (`vpn.mcpgate` без TLD) или разошедшийся путь (`/user/` вместо `/sub/`)
+    видно сразу, а не через жалобу пользователя. Сохранение не блокирует —
+    панель может отдавать 404 на голый base без vpn_id.
+    """
+    try:
+        async with (
+            aiohttp.ClientSession() as session,
+            session.get(url=base, timeout=timeout, ssl=False) as response,
+        ):
+            return response.status
+    except Exception:
+        return None

@@ -43,6 +43,14 @@ Classmethods:
 ### Server (`server.py`)
 3x-ui сервер. Связан с User через FK.
 
+Ключевые поля:
+- `host` — адрес **панели** со схемой и base-path: `https://IP:37521/xr4admin`. Голый `http://IP:port` ломает py3xui (404 на `/csrf-token`) → пул пуст → VPN не выдаётся (3xui-shop-70/71).
+- `subscription_url` (nullable) — публичная **база sub-ссылки**, отдаваемой пользователю: `https://vpn.example.org:2096/sub/`. Источник истины формата.
+
+**`host` и `subscription_url` — разные эндпоинты, второй из первого не выводится.** Панель может стоять на IP, а подписка отдаваться с домена с валидным сертом. Пока `subscription_url` NULL, `get_key()` работает по legacy-пути (hostname из `host` + `XUI_SUBSCRIPTION_PORT/PATH`) и пишет WARNING — так прод раздавал 404-ссылки (3xui-shop-72/75).
+
+Значение заполняется в админке: панель спрашивают о её `subURI` (`POST /panel/setting/all`), админ подтверждает или вводит своё.
+
 ### Referral / ReferrerReward (`referral.py`, `referrer_reward.py`)
 Реф-система 2 уровня. Схема +10/+3 дня подлежит замене на +30 за оплату.
 

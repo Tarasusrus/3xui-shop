@@ -16,9 +16,14 @@ from app.bot.utils.constants import (
     SERVER_HOST_KEY,
     SERVER_MAX_CLIENTS_KEY,
     SERVER_NAME_KEY,
+    SERVER_SUBSCRIPTION_URL_KEY,
 )
 from app.bot.utils.navigation import NavAdminTools
-from app.bot.utils.network import ping_url
+from app.bot.utils.network import ping_url, probe_subscription_url
+from app.bot.utils.subscription_link import (
+    SubscriptionUrlError,
+    normalize_subscription_base,
+)
 from app.bot.utils.validation import is_valid_client_count, is_valid_host
 from app.db.models import Server, User
 
@@ -31,8 +36,17 @@ router = Router(name=__name__)
 class AddServerStates(StatesGroup):
     name = State()
     host = State()
+    subscription_url = State()
     max_clients = State()
     confirmation = State()
+
+
+class EditServerStates(StatesGroup):
+    subscription_url = State()
+
+
+# Значение, которым админ подтверждает подхваченный из панели subURI.
+KEEP_DETECTED_VALUE = "-"
 
 
 @router.callback_query(F.data == NavAdminTools.SERVER_MANAGEMENT, IsDev())
@@ -70,7 +84,9 @@ async def callback_sync_servers(
     await services.server_pool.sync_servers()
 
     try:
-        await callback_server_management(callback=callback, user=user, session=session, state=state)
+        await callback_server_management(
+            callback=callback, user=user, session=session, state=state
+        )
     except Exception:
         pass
 
@@ -92,6 +108,9 @@ async def show_add_server(message: Message, state: FSMContext) -> None:
     max_clients = _("server_management:message:max_clients").format(
         server_max_clients=data.get(SERVER_MAX_CLIENTS_KEY)
     )
+    subscription_url = _("server_management:message:subscription_url").format(
+        server_subscription_url=data.get(SERVER_SUBSCRIPTION_URL_KEY) or "—"
+    )
     reply_markup = back_keyboard(NavAdminTools.ADD_SERVER_BACK)
 
     match current_state:
@@ -101,11 +120,17 @@ async def show_add_server(message: Message, state: FSMContext) -> None:
         case AddServerStates.host:
             text += name + "\n"
             text += _("server_management:message:enter_host")
-        case AddServerStates.max_clients:
+        case AddServerStates.subscription_url:
             text += name + host + "\n"
+            text += _("server_management:message:enter_subscription_url").format(
+                detected=data.get(SERVER_SUBSCRIPTION_URL_KEY) or "—",
+                keep=KEEP_DETECTED_VALUE,
+            )
+        case AddServerStates.max_clients:
+            text += name + host + subscription_url + "\n"
             text += _("server_management:message:enter_max_clients")
         case AddServerStates.confirmation:
-            text += name + host + max_clients + "\n"
+            text += name + host + subscription_url + max_clients + "\n"
             text += _("server_management:message:confirm")
             reply_markup = confirm_add_server_keyboard()
 
@@ -124,8 +149,10 @@ async def callback_add_server_back(callback: CallbackQuery, state: FSMContext) -
     match current_state:
         case AddServerStates.host:
             await state.set_state(AddServerStates.name)
-        case AddServerStates.max_clients:
+        case AddServerStates.subscription_url:
             await state.set_state(AddServerStates.host)
+        case AddServerStates.max_clients:
+            await state.set_state(AddServerStates.subscription_url)
         case AddServerStates.confirmation:
             await state.set_state(AddServerStates.max_clients)
 
@@ -174,8 +201,13 @@ async def message_host(
     logger.info(f"Dev {user.tg_id} entered server host: {server_host}")
 
     if is_valid_host(server_host):
-        await state.set_state(AddServerStates.max_clients)
-        await state.update_data({SERVER_HOST_KEY: server_host})
+        # Панель знает свой формат ссылки (subURI) — спрашиваем её, чтобы админ
+        # не вводил его вручную и не разошёлся с реальным subPath. 3xui-shop-74.
+        detected = await services.server_pool.fetch_subscription_url(server_host)
+        await state.set_state(AddServerStates.subscription_url)
+        await state.update_data(
+            {SERVER_HOST_KEY: server_host, SERVER_SUBSCRIPTION_URL_KEY: detected}
+        )
         await show_add_server(message=message, state=state)
     else:
         await services.notification.notify_by_message(
@@ -183,6 +215,46 @@ async def message_host(
             text=_("server_management:ntf:invalid_host"),
             duration=5,
         )
+
+
+@router.message(AddServerStates.subscription_url, IsDev())
+async def message_subscription_url(
+    message: Message,
+    user: User,
+    state: FSMContext,
+    services: ServicesContainer,
+) -> None:
+    entered = message.text.strip()
+    data = await state.get_data()
+    detected = data.get(SERVER_SUBSCRIPTION_URL_KEY)
+    logger.info(f"Dev {user.tg_id} entered subscription url: {entered}")
+
+    if entered == KEEP_DETECTED_VALUE:
+        if not detected:
+            await services.notification.notify_by_message(
+                message=message,
+                text=_("server_management:ntf:no_detected_subscription_url"),
+                duration=5,
+            )
+            return
+        subscription_url = detected
+    else:
+        subscription_url = entered
+
+    try:
+        subscription_url = normalize_subscription_base(subscription_url)
+    except SubscriptionUrlError as exception:
+        logger.warning(f"Rejected subscription url {subscription_url}: {exception}")
+        await services.notification.notify_by_message(
+            message=message,
+            text=_("server_management:ntf:invalid_subscription_url"),
+            duration=5,
+        )
+        return
+
+    await state.set_state(AddServerStates.max_clients)
+    await state.update_data({SERVER_SUBSCRIPTION_URL_KEY: subscription_url})
+    await show_add_server(message=message, state=state)
 
 
 @router.message(AddServerStates.max_clients, IsDev())
@@ -204,6 +276,29 @@ async def message_max_clients(
             message=message,
             text=_("server_management:ntf:invalid_max_clients"),
             duration=5,
+        )
+
+
+async def _warn_if_subscription_url_unreachable(
+    callback: CallbackQuery,
+    services: ServicesContainer,
+    subscription_url: str | None,
+) -> None:
+    """Дёргает sub-URL и предупреждает админа, если он не отвечает.
+
+    Сохранение не блокирует: панель может отдавать не-200 на голый base без
+    vpn_id. Цель — поймать неотвечающий хост сразу, а не по жалобе клиента.
+    """
+    if not subscription_url:
+        return
+
+    status = await probe_subscription_url(subscription_url)
+    logger.info(f"Subscription url probe {subscription_url} -> {status}.")
+
+    if status is None:
+        await services.notification.show_popup(
+            callback=callback,
+            text=_("server_management:popup:subscription_url_unreachable"),
         )
 
 
@@ -234,14 +329,22 @@ async def callback_confirmation(
         session=session,
         name=data.get(SERVER_NAME_KEY),
         host=host,
+        subscription_url=data.get(SERVER_SUBSCRIPTION_URL_KEY),
         max_clients=data.get(SERVER_MAX_CLIENTS_KEY),
         # online=online,
     )
 
     if server:
+        await _warn_if_subscription_url_unreachable(
+            callback=callback,
+            services=services,
+            subscription_url=data.get(SERVER_SUBSCRIPTION_URL_KEY),
+        )
         await services.server_pool.sync_servers()
         await state.set_state(None)
-        await callback_server_management(callback=callback, user=user, session=session, state=state)
+        await callback_server_management(
+            callback=callback, user=user, session=session, state=state
+        )
         await services.notification.show_popup(
             callback=callback,
             text=_("server_management:popup:added_success"),
@@ -275,6 +378,7 @@ async def callback_show_server(
     text = _("server_management:message:server_info").format(
         server_name=server.name,
         host=server.host,
+        subscription_url=server.subscription_url or "—",
         status=status,
         clients=server.current_clients,
         max_clients=server.max_clients,
@@ -309,6 +413,97 @@ async def callback_ping_server(
             callback=callback,
             text=_("server_management:popup:ping_failed").format(server_name=server_name),
         )
+
+
+@router.callback_query(F.data.startswith(NavAdminTools.EDIT_SERVER_SUBSCRIPTION), IsDev())
+async def callback_edit_server_subscription(
+    callback: CallbackQuery,
+    user: User,
+    session: AsyncSession,
+    state: FSMContext,
+    services: ServicesContainer,
+) -> None:
+    server_name = callback.data.split("_", 3)[3]
+    logger.info(f"Dev {user.tg_id} edits subscription url of server {server_name}.")
+    server = await Server.get_by_name(session=session, name=server_name)
+
+    if not server:
+        await services.notification.show_popup(
+            callback=callback,
+            text=_("server_management:popup:not_found"),
+        )
+        return
+
+    detected = await services.server_pool.fetch_subscription_url(server.host)
+    await state.set_state(EditServerStates.subscription_url)
+    await state.update_data({SERVER_NAME_KEY: server_name, SERVER_SUBSCRIPTION_URL_KEY: detected})
+    await callback.message.edit_text(
+        text=_("server_management:message:edit_subscription_url").format(
+            server_name=server_name,
+            current=server.subscription_url or "—",
+            detected=detected or "—",
+            keep=KEEP_DETECTED_VALUE,
+        ),
+        reply_markup=back_keyboard(NavAdminTools.SERVER_MANAGEMENT),
+    )
+
+
+@router.message(EditServerStates.subscription_url, IsDev())
+async def message_edit_server_subscription(
+    message: Message,
+    user: User,
+    session: AsyncSession,
+    state: FSMContext,
+    services: ServicesContainer,
+) -> None:
+    entered = message.text.strip()
+    data = await state.get_data()
+    server_name = data.get(SERVER_NAME_KEY)
+    detected = data.get(SERVER_SUBSCRIPTION_URL_KEY)
+
+    subscription_url = detected if entered == KEEP_DETECTED_VALUE else entered
+
+    if not subscription_url:
+        await services.notification.notify_by_message(
+            message=message,
+            text=_("server_management:ntf:no_detected_subscription_url"),
+            duration=5,
+        )
+        return
+
+    try:
+        subscription_url = normalize_subscription_base(subscription_url)
+    except SubscriptionUrlError as exception:
+        logger.warning(f"Rejected subscription url {subscription_url}: {exception}")
+        await services.notification.notify_by_message(
+            message=message,
+            text=_("server_management:ntf:invalid_subscription_url"),
+            duration=5,
+        )
+        return
+
+    updated = await Server.update(
+        session=session,
+        name=server_name,
+        subscription_url=subscription_url,
+    )
+    await state.set_state(None)
+
+    if updated:
+        await services.server_pool.sync_servers()
+        logger.info(f"Dev {user.tg_id} set subscription url {subscription_url} for {server_name}.")
+        status = await probe_subscription_url(subscription_url)
+        logger.info(f"Subscription url probe {subscription_url} -> {status}.")
+
+    await services.notification.notify_by_message(
+        message=message,
+        text=(
+            _("server_management:ntf:subscription_url_updated")
+            if updated
+            else _("server_management:ntf:subscription_url_update_failed")
+        ),
+        duration=5,
+    )
 
 
 @router.callback_query(F.data.startswith(NavAdminTools.DELETE_SERVER), IsDev())

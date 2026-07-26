@@ -68,6 +68,7 @@ class NavAdminTools(str, Enum):
     СONFIRM_ADD_SERVER = "сonfirm_add_server"
     DELETE_SERVER = "delete_server"
     EDIT_SERVER = "edit_server"
+    EDIT_SERVER_SUBSCRIPTION = "edit_server_sub"
     SYNC_SERVERS = "sync_servers"
     STATISTICS = "statistics"
     USER_EDITOR = "user_editor"

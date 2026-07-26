@@ -620,6 +620,7 @@ msgstr ""
 "🌐 <b>Сервер {server_name}:</b>\n"
 "\n"
 "<b>Хост:</b> {host}\n"
+"<b>Sub-ссылка:</b> {subscription_url}\n"
 "<b>Статус:</b> {status}\n"
 "<b>Клиенты:</b> {clients}/{max_clients}\n"
 
@@ -1444,3 +1445,53 @@ msgstr ""
 #: app/bot/routers/admin_tools/server_handler.py
 msgid "server_management:popup:host_unreachable"
 msgstr "❌ Не удалось залогиниться в 3x-ui по этому адресу. Проверь схему (https) и base-path панели (напр. /xr4admin). Сервер не добавлен."
+
+#: app/bot/routers/admin_tools/server_handler.py
+msgid "server_management:message:subscription_url"
+msgstr "- sub-ссылка: {server_subscription_url}\n"
+
+#: app/bot/routers/admin_tools/server_handler.py
+msgid "server_management:message:enter_subscription_url"
+msgstr ""
+"<i>Базовая sub-ссылка для клиентов.</i>\n"
+"Определено из панели: <code>{detected}</code>\n"
+"Отправьте <code>{keep}</code>, чтобы принять, либо свой URL целиком "
+"(например <code>https://vpn.example.org:2096/sub/</code>)."
+
+#: app/bot/routers/admin_tools/server_handler.py
+msgid "server_management:message:edit_subscription_url"
+msgstr ""
+"🌐 <b>Сервер {server_name}</b>\n"
+"\n"
+"Текущая sub-ссылка: <code>{current}</code>\n"
+"Определено из панели: <code>{detected}</code>\n"
+"\n"
+"Отправьте <code>{keep}</code>, чтобы принять определённую, либо свой URL целиком."
+
+#: app/bot/routers/admin_tools/server_handler.py
+msgid "server_management:ntf:invalid_subscription_url"
+msgstr "❌ <i>Нужен абсолютный URL со схемой, например https://vpn.example.org:2096/sub/</i>"
+
+#: app/bot/routers/admin_tools/server_handler.py
+msgid "server_management:ntf:no_detected_subscription_url"
+msgstr "❌ <i>Панель не отдала subURI. Введите ссылку вручную.</i>"
+
+#: app/bot/routers/admin_tools/server_handler.py
+msgid "server_management:ntf:subscription_url_updated"
+msgstr "✅ <i>Sub-ссылка обновлена.</i>"
+
+#: app/bot/routers/admin_tools/server_handler.py
+msgid "server_management:ntf:subscription_url_update_failed"
+msgstr "❌ <i>Не удалось обновить sub-ссылку.</i>"
+
+#: app/bot/routers/admin_tools/server_handler.py
+msgid "server_management:popup:not_found"
+msgstr "❌ Сервер не найден."
+
+#: app/bot/routers/admin_tools/keyboard.py
+msgid "server_management:button:edit_subscription"
+msgstr "🔗 Sub-ссылка"
+
+#: app/bot/routers/admin_tools/server_handler.py
+msgid "server_management:popup:subscription_url_unreachable"
+msgstr "⚠️ Sub-ссылка не отвечает (хост не резолвится или недоступен). Сервер сохранён — проверь адрес."
