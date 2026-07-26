@@ -413,15 +413,52 @@ plan:
       validation: "25 тестов pass; мутация билдера (drop vpn_id / keep panel base-path) -> тесты краснеют"
 
     - id: task-7.2
-      name: "A3: миграция servers.subscription_url + fallback (3xui-shop-75)"
+      name: "A3: миграция servers.subscription_url + fallback (3xui-shop-75) [done]"
       description: |
         SoT формата ссылки — per-server колонка subscription_url (полный базовый URL строкой),
         не глобальный env: server_pool мультисерверный. NULL -> legacy-путь + WARNING.
         Имя `subscription` не переиспользовать — удалено апстримом в миграции 3a79f6c8490e.
       artifact: "app/db/models/server.py, app/db/migration/versions/*"
       depends_on: [task-7.1]
-      status: pending
-      validation: "upgrade/downgrade на копии прод-БД; обе ветки (NULL / заполнено) покрыты тестом"
+      status: done
+      validation: "upgrade/downgrade прогнаны на копии прод-БД; обе ветки покрыты тестом"
+
+    - id: task-7.4
+      name: "A4: автоподхват subURI из панели + шаг в админке (3xui-shop-76)"
+      description: |
+        POST {host}/panel/setting/all (cookie 3x-ui + X-CSRF-Token) отдаёт subURI —
+        своего API настроек у py3xui 0.6 нет. Шаг FSM при добавлении сервера,
+        правка у существующего без пересоздания, валидация через тот же билдер.
+      artifact: "app/bot/services/server_pool.py, app/bot/routers/admin_tools/server_handler.py, app/locales/*"
+      depends_on: [task-7.2]
+      status: done
+      validation: "6 тестов админ-флоу; subURI подтверждён на живой панели"
+
+    - id: task-7.5
+      name: "A6: probe sub-ссылки при сохранении (3xui-shop-78)"
+      description: "probe_subscription_url() пишет статус в лог и предупреждает админа; сохранение не блокирует."
+      artifact: "app/bot/utils/network.py, app/bot/routers/admin_tools/server_handler.py"
+      depends_on: [task-7.4]
+      status: done
+      validation: "неотвечающий хост -> popup, сервер всё равно сохранён"
+
+    - id: task-7.6
+      name: "B1: CI-гейт (3xui-shop-81)"
+      description: "ci.yml — ruff + компиляция локалей + pytest + plantuml -checkonly; deploy.yml needs: ci."
+      artifact: ".github/workflows/ci.yml, .github/workflows/deploy.yml"
+      status: done
+      validation: "прогон на PR #7 зелёный: 205 passed"
+
+    - id: task-7.7
+      name: "B2/B6: интеграционные и property-тесты ссылки (3xui-shop-82/86)"
+      description: |
+        get_key на sqlite in-memory с реальными моделями; 18 property-тестов поверх
+        продового билдера (hostname резолвимой формы, base-path панели не утекает,
+        три call-site дают одну ссылку, stored value побеждает env).
+      artifact: "tests/test_get_key_integration.py, tests/test_subscription_link_pbt.py"
+      depends_on: [task-7.2]
+      status: done
+      validation: "мутации билдера краснеют; hypothesis нашёл edge '0\\r'"
 
     - id: task-7.3
       name: "A5: бэкфилл прода (3xui-shop-77)"

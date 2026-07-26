@@ -31,6 +31,9 @@ jobs:
             fi
 
             # Write .env from secrets
+            # XUI_SUBSCRIPTION_PORT/PATH намеренно НЕ задаются: формат sub-ссылки
+            # живёт в servers.subscription_url (ADR 0001). Эти env — только
+            # fallback для серверов с незаполненной колонкой.
             cat > .env << 'ENVEOF'
             BOT_TOKEN=${{ secrets.BOT_TOKEN }}
             BOT_DEV_ID=${{ secrets.BOT_DEV_ID }}
