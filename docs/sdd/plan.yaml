@@ -394,3 +394,47 @@ plan:
         - "ENABLED=false → гейтвей не регистрируется, poller не стартует, SBP-флоу не затронут"
         - "ENABLED=true + токен → кнопка «Криптовалюта» в chooser, URL-инвойс, poller выдаёт подписку по paid"
         - "Повторный poll не выдаёт подписку дважды (идемпотентность)"
+
+  - id: phase-7
+    name: "Sub-link: единый источник истины (эпик 3xui-shop-72)"
+    tasks:
+    - id: task-7.1
+      name: "A1: билдер sub-URL в одну функцию + юнит-тесты (3xui-shop-73)"
+      description: |
+        Баг: get_key() строил ссылку из host ПАНЕЛИ (https://IP:37521/xr4admin) +
+        XUI_SUBSCRIPTION_PORT/PATH. В deploy.yml эти env не задаются -> дефолт /user/,
+        а панель обслуживает /sub/. Итог: https://IP:2096/user/<vpn_id> -> 404.
+        Рабочая ссылка: https://vpn.mcpgate.org:2096/sub/<vpn_id> -> 200.
+        Сделано: app/bot/utils/subscription_link.py — единственная точка построения;
+        get_key() ловит SubscriptionUrlError -> None; extract_base_url удалён
+        (второй способ собрать ссылку = источник расхождения).
+      artifact: "app/bot/utils/subscription_link.py, app/bot/services/vpn.py, app/bot/utils/network.py, tests/test_subscription_link.py, app/bot/utils/CONTEXT.md"
+      status: done
+      validation: "25 тестов pass; мутация билдера (drop vpn_id / keep panel base-path) -> тесты краснеют"
+
+    - id: task-7.2
+      name: "A3: миграция servers.subscription_url + fallback (3xui-shop-75)"
+      description: |
+        SoT формата ссылки — per-server колонка subscription_url (полный базовый URL строкой),
+        не глобальный env: server_pool мультисерверный. NULL -> legacy-путь + WARNING.
+        Имя `subscription` не переиспользовать — удалено апстримом в миграции 3a79f6c8490e.
+      artifact: "app/db/models/server.py, app/db/migration/versions/*"
+      depends_on: [task-7.1]
+      status: pending
+      validation: "upgrade/downgrade на копии прод-БД; обе ветки (NULL / заполнено) покрыты тестом"
+
+    - id: task-7.3
+      name: "A5: бэкфилл прода (3xui-shop-77)"
+      description: |
+        Dallas -> subscription_url = https://vpn.mcpgate.org:2096/sub/ . Бэкап БД перед.
+      artifact: "INFRA.md (процедура)"
+      depends_on: [task-7.2]
+      status: pending
+      validation: "ссылки из profile, download и после оплаты идентичны и дают HTTP 200"
+
+    checkpoint:
+      description: "Пользователь получает рабочую sub-ссылку из любого раздела бота."
+      criteria:
+        - "смена subPath в панели = правка данных, не релиз"
+        - "get_key не отдаёт IP-хост при наличии домена (иначе невалидный TLS у клиента)"
+        - "сервер без subscription_url не роняет бота — fallback + WARNING"

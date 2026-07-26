@@ -80,6 +80,8 @@ ignore = [
     "F821",    # undefined name — SQLAlchemy forward refs in strings
     "E402",    # module level import not at top — conditional imports
     "RUF001",  # ambiguous unicode — Cyrillic callback_data strings
+    "RUF002",  # ambiguous unicode in docstrings — документация на русском
+    "RUF003",  # ambiguous unicode in comments — комментарии на русском
     "RUF013",  # implicit Optional — pre-existing signatures
 ]
 

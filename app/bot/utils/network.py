@@ -1,5 +1,5 @@
 import time
-from urllib.parse import parse_qs, urljoin, urlparse
+from urllib.parse import parse_qs
 
 import aiohttp
 
@@ -18,9 +18,3 @@ async def ping_url(url: str, timeout: int = 5) -> float | None:
                 return round((time.time() - start_time) * 1000)
     except Exception:
         return None
-
-
-def extract_base_url(url: str, port: int, path: str) -> str:
-    parsed_url = urlparse(url)
-    base_url = f"{parsed_url.scheme}://{parsed_url.hostname}:{port}"
-    return urljoin(base_url, path)
