@@ -30,6 +30,11 @@ pytest-asyncio = "^1.0"
 requires = ["poetry-core"]
 build-backend = "poetry.core.masonry.api"
 
+[tool.pytest.ini_options]
+markers = [
+    "docker: требует поднятой тестовой панели (docker-compose.test.yml)",
+]
+
 [tool.ruff]
 line-length = 99
 target-version = "py312"

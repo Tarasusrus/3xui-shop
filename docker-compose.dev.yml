@@ -1,0 +1,50 @@
+# Dev-стенд: второй экземпляр бота на том же сервере, полностью изолированный.
+#
+# Зачем отдельный стенд, а не «проверю на бою»: ветка dev деплоится сюда, и
+# ошибка ловится на живом боте до того, как её увидят платящие пользователи.
+#
+# Изоляция от прод-стенда:
+#   - свой compose project name (COMPOSE_PROJECT_NAME=3xui-shop-dev) → свои контейнеры и тома
+#   - свой каталог на сервере ~/3xui-shop-dev → своя SQLite-БД
+#   - свой BOT_TOKEN (второй бот у @BotFather) → прод-бот не задет
+#   - свой redis-том → FSM-состояния не пересекаются
+#
+# Панель 3x-ui общая с продом: отдельный VPS ради стенда не нужен, но клиенты
+# создаются с email вида dev-<tg_id> — их видно в панели и легко чистить.
+#
+#   cd ~/3xui-shop-dev
+#   COMPOSE_PROJECT_NAME=3xui-shop-dev docker compose -f docker-compose.dev.yml up -d
+
+services:
+  redis:
+    image: redis:latest
+    container_name: 3xui-shop-dev-redis
+    restart: always
+    mem_limit: 64m
+    memswap_limit: 128m
+    volumes:
+      - redis_data_dev:/data
+
+  bot:
+    build: .
+    container_name: 3xui-shop-dev-bot
+    mem_limit: 200m
+    memswap_limit: 400m
+    volumes:
+      - ./app/data:/app/data
+      - ./plans.json:/app/data/plans.json
+      - ./app/locales:/app/locales
+      - ./app/logs:/app/logs
+    env_file:
+      - .env
+    stop_signal: SIGINT
+    restart: unless-stopped
+    command: sh -c "
+      poetry run pybabel compile -d /app/locales -D bot &&
+      poetry run alembic -c /app/db/alembic.ini upgrade head &&
+      poetry run python /app/__main__.py"
+    depends_on:
+      - redis
+
+volumes:
+  redis_data_dev:

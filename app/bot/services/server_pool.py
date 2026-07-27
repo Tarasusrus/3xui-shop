@@ -10,6 +10,10 @@ from app.db.models import Server, User
 
 logger = logging.getLogger(__name__)
 
+# Эндпоинт настроек переезжал между версиями 3x-ui: 3.5.0 — /panel/api/setting/all,
+# более старые (в т.ч. прод) — /panel/setting/all. Пробуем оба, порядок значения не имеет.
+SETTINGS_PATHS = ("/panel/api/setting/all", "/panel/setting/all")
+
 
 @dataclass
 class Connection:
@@ -56,9 +60,12 @@ class ServerPoolService:
         """Спрашивает у панели её собственный формат sub-ссылки (`subURI`).
 
         py3xui 0.6.0 своего API настроек не имеет, поэтому raw-запрос поверх её
-        сессии: POST `{host}/panel/setting/all` с cookie `3x-ui` и заголовком
-        `X-CSRF-Token` (без токена панель отвечает 403, на GET — 404).
-        См. spike 3xui-shop-74.
+        сессии: POST с cookie `3x-ui` и заголовком `X-CSRF-Token` (без токена
+        панель отвечает 403, на GET — 404). См. spike 3xui-shop-74.
+
+        Эндпоинт переехал между версиями панели: 3.5.0 отдаёт
+        `/panel/api/setting/all`, версия на проде — `/panel/setting/all`.
+        Поэтому пробуются оба (поймано контуром 3xui-shop-84).
 
         Возвращает `subURI` панели или None, если панель его не отдала —
         угадывать хост за неё нельзя, sub-домен с адресом панели не связан.
@@ -72,12 +79,19 @@ class ServerPoolService:
             headers = inbound._generate_headers({})  # публичного API настроек нет
 
             async with aiohttp.ClientSession(cookies=cookies, headers=headers) as session:
-                url = host.rstrip("/") + "/panel/setting/all"
-                async with session.post(url, ssl=False) as response:
-                    if response.status != 200:
-                        logger.warning(f"Panel settings request failed: HTTP {response.status}.")
-                        return None
-                    payload = await response.json()
+                payload = None
+
+                for path in SETTINGS_PATHS:
+                    url = host.rstrip("/") + path
+                    async with session.post(url, ssl=False) as response:
+                        if response.status == 200:
+                            payload = await response.json()
+                            break
+                        logger.debug(f"Panel settings {path}: HTTP {response.status}.")
+
+                if payload is None:
+                    logger.warning(f"Panel {host} did not answer on any settings endpoint.")
+                    return None
         except Exception as exception:
             logger.warning(f"Failed to fetch panel settings from {host}: {exception}")
             return None

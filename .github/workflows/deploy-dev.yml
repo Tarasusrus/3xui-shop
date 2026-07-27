@@ -1,0 +1,82 @@
+name: Deploy Bot (dev)
+
+# Ветка dev — интеграционная: сюда льются фичи, отсюда проверяются на живом
+# боте, и только зелёный dev едет в main. Прод не трогается.
+on:
+  push:
+    branches: [dev]
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: ci
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy dev stand
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          script: |
+            set -e
+
+            if [ -d ~/3xui-shop-dev ]; then
+              cd ~/3xui-shop-dev && git fetch origin && git checkout dev && git pull origin dev
+            else
+              git clone -b dev https://github.com/Tarasusrus/3xui-shop.git ~/3xui-shop-dev
+              cd ~/3xui-shop-dev
+            fi
+
+            # Свой токен, свой support-чат, своя БД — стенд не пересекается с продом.
+            # CryptoPay на testnet: dev-покупки не трогают боевой кошелёк.
+            cat > .env << 'ENVEOF'
+            BOT_TOKEN=${{ secrets.DEV_BOT_TOKEN }}
+            BOT_DEV_ID=${{ secrets.BOT_DEV_ID }}
+            BOT_SUPPORT_ID=${{ secrets.BOT_SUPPORT_ID }}
+            BOT_ADMINS=${{ secrets.BOT_ADMINS }}
+            BOT_POLLING=True
+
+            XUI_USERNAME=${{ secrets.XUI_USERNAME }}
+            XUI_PASSWORD=${{ secrets.XUI_PASSWORD }}
+
+            SHOP_CURRENCY=RUB
+            SHOP_TRIAL_ENABLED=True
+            SHOP_TRIAL_PERIOD=3
+            SHOP_REFERRED_TRIAL_ENABLED=False
+            SHOP_REFERRED_TRIAL_PERIOD=7
+            SHOP_REFERRER_REWARD_ENABLED=True
+            SHOP_REFERRER_REWARD_TYPE=days
+            SHOP_REFERRER_LEVEL_ONE_PERIOD=30
+            SHOP_REFERRER_LEVEL_TWO_PERIOD=1
+            SHOP_REFERRER_MIN_SUBSCRIPTION_DAYS=30
+            SHOP_REFERRER_LEVEL_ONE_RATE=10
+            SHOP_REFERRER_LEVEL_TWO_RATE=1
+            SHOP_BONUS_DEVICES_COUNT=0
+
+            SHOP_PAYMENT_SBP_ENABLED=False
+
+            SHOP_PAYMENT_CRYPTOPAY_ENABLED=True
+            SHOP_CRYPTOPAY_TOKEN=${{ secrets.DEV_CRYPTOPAY_TOKEN }}
+            SHOP_CRYPTOPAY_TESTNET=True
+            SHOP_CRYPTOPAY_POLL_INTERVAL_SEC=60
+            ENVEOF
+
+            export COMPOSE_PROJECT_NAME=3xui-shop-dev
+            docker compose -f docker-compose.dev.yml build
+            docker compose -f docker-compose.dev.yml up -d --force-recreate
+            docker compose -f docker-compose.dev.yml logs --tail=50 bot
+
+      - name: Smoke subscription links on dev
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          script: |
+            cd ~/3xui-shop-dev
+            export COMPOSE_PROJECT_NAME=3xui-shop-dev
+            docker compose -f docker-compose.dev.yml exec -T bot \
+              python /scripts/check_subscription_links.py

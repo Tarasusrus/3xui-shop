@@ -29,7 +29,8 @@ jobs:
         run: poetry run pybabel compile -f -d app/locales -D bot
 
       - name: Tests
-        run: poetry run pytest -q
+        # docker-контур (-m docker) требует поднятой панели — гоняется локально.
+        run: poetry run pytest -q -m "not docker"
 
       - name: Render state diagram
         # user_flow.puml — реестр состояний, по которому строятся тесты (3xui-shop-63).

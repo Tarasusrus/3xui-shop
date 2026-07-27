@@ -1,0 +1,35 @@
+# Тестовый контур: НАСТОЯЩАЯ панель 3x-ui в контейнере.
+#
+# Зачем: моки импортов и подменённые сессии не ловят дрейф py3xui/панели —
+# смену сигнатуры, переезд символа, изменившийся формат ответа. Такие баги
+# всплывают только на живом вызове.
+#
+#   docker compose -f docker-compose.test.yml up -d
+#   python scripts/seed_test_panel.py
+#   pytest -m docker
+#   docker compose -f docker-compose.test.yml down -v
+#
+# Здесь НАМЕРЕННО :latest, в отличие от боевого стенда: контур существует, чтобы
+# ловить дрейф свежей панели раньше прода. Так и нашлось расхождение 3.0.2 (бой)
+# и 3.5.0: настройки переехали на /panel/api/setting/all, inbounds/list ходит
+# только GET, а tgId строкой панель больше не принимает. См. 3xui-shop-87.
+
+services:
+  3x-ui-test:
+    image: ghcr.io/mhsanaei/3x-ui:latest
+    container_name: 3x-ui-test
+    environment:
+      XRAY_VMESS_AEAD_FORCED: "false"
+    volumes:
+      - test-panel-db:/etc/x-ui
+      - test-panel-cert:/root/cert
+    ports:
+      # Панель и подписка наружу — pytest ходит с хоста.
+      - "37522:2053"
+      - "2097:2096"
+    tty: true
+    restart: "no"
+
+volumes:
+  test-panel-db:
+  test-panel-cert:
