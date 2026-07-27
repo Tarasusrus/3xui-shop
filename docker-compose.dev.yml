@@ -28,9 +28,10 @@ services:
   bot:
     build: .
     container_name: 3xui-shop-dev-bot
-    # Стенду хватает меньшего: живой нагрузки нет, а хост общий с продом.
-    mem_limit: 128m
-    memswap_limit: 256m
+    # 128m оказалось мало: контейнер упёрся в 99.97% и ушёл в своп — процесс бота
+    # стоит ~190 MiB независимо от нагрузки. Ставим с запасом, но меньше прода.
+    mem_limit: 224m
+    memswap_limit: 448m
     volumes:
       - ./app/data:/app/data
       - ./plans.json:/app/data/plans.json
