@@ -28,8 +28,9 @@ services:
   bot:
     build: .
     container_name: 3xui-shop-dev-bot
-    mem_limit: 200m
-    memswap_limit: 400m
+    # Стенду хватает меньшего: живой нагрузки нет, а хост общий с продом.
+    mem_limit: 128m
+    memswap_limit: 256m
     volumes:
       - ./app/data:/app/data
       - ./plans.json:/app/data/plans.json

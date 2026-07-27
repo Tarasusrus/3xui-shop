@@ -11,8 +11,10 @@ services:
   bot:
     build: .
     container_name: 3xui-shop-bot
-    mem_limit: 200m
-    memswap_limit: 400m
+    # Держался на 190/200 MiB — 95% лимита при свободной памяти хоста, то есть
+    # OOM-kill грозил внутри лимита, а не от нехватки RAM. См. 3xui-shop-89.
+    mem_limit: 320m
+    memswap_limit: 640m
     volumes:
       - ./app/data:/app/data
       - ./plans.json:/app/data/plans.json
