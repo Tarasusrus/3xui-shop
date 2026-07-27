@@ -24,7 +24,10 @@ jobs:
             set -e
 
             if [ -d ~/3xui-shop-dev ]; then
-              cd ~/3xui-shop-dev && git fetch origin && git checkout dev && git pull origin dev
+              # reset, а не pull: ветку dev пересобирают от main после каждого
+              # squash-мержа, и `git pull` на стенде падает на divergent branches.
+              # Локальной работы в каталоге стенда нет — берём ремоут как есть.
+              cd ~/3xui-shop-dev && git fetch origin dev && git checkout -B dev origin/dev && git reset --hard origin/dev
             else
               git clone -b dev https://github.com/Tarasusrus/3xui-shop.git ~/3xui-shop-dev
               cd ~/3xui-shop-dev
