@@ -58,7 +58,9 @@ jobs:
 
             SHOP_PAYMENT_SBP_ENABLED=False
 
-            SHOP_PAYMENT_CRYPTOPAY_ENABLED=True
+            # Пока нет отдельного testnet-токена — оплату на стенде не включаем,
+            # чтобы стенд поднимался. Появится DEV_CRYPTOPAY_TOKEN — включится сам.
+            SHOP_PAYMENT_CRYPTOPAY_ENABLED=${{ secrets.DEV_CRYPTOPAY_TOKEN != '' }}
             SHOP_CRYPTOPAY_TOKEN=${{ secrets.DEV_CRYPTOPAY_TOKEN }}
             SHOP_CRYPTOPAY_TESTNET=True
             SHOP_CRYPTOPAY_POLL_INTERVAL_SEC=60
