@@ -1,0 +1,25 @@
+name: Live smoke (sub-links)
+
+# НЕ гейт мержа: секреты недоступны в PR из форков, сеть до стенда флейкует,
+# а в логи попадают боевые данные. Гейт — CI (ruff + pytest). Здесь проверяется,
+# что живой стенд реально отдаёт рабочие ссылки.
+on:
+  workflow_dispatch:
+  schedule:
+    # 07:00 UTC ежедневно — до утреннего пика обращений.
+    - cron: "0 7 * * *"
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check subscription links on the stand
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          script: |
+            set -e
+            cd ~/3xui-shop
+            docker compose exec -T bot python /scripts/check_subscription_links.py
