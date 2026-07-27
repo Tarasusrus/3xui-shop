@@ -79,4 +79,4 @@ jobs:
             cd ~/3xui-shop-dev
             export COMPOSE_PROJECT_NAME=3xui-shop-dev
             docker compose -f docker-compose.dev.yml exec -T bot \
-              python /scripts/check_subscription_links.py
+              poetry run python /scripts/check_subscription_links.py

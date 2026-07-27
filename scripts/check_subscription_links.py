@@ -2,7 +2,9 @@
 
 Запускается ВНУТРИ контейнера бота (нужны его зависимости и его БД):
 
-    docker compose exec -T bot python /scripts/check_subscription_links.py
+    docker compose exec -T bot poetry run python /scripts/check_subscription_links.py
+
+(без `poetry run` возьмётся системный python без зависимостей бота)
 
 Смысл — проверять тот же код, что выдаёт ссылку пользователю. Проверка,
 собирающая URL самостоятельно, доказывает только саму себя: именно так прод
