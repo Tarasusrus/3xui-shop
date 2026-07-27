@@ -22,4 +22,4 @@ jobs:
           script: |
             set -e
             cd ~/3xui-shop
-            docker compose exec -T bot python /scripts/check_subscription_links.py
+            docker compose exec -T bot poetry run python /scripts/check_subscription_links.py
