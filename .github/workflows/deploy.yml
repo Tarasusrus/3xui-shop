@@ -66,6 +66,13 @@ jobs:
             SHOP_CRYPTOPAY_POLL_INTERVAL_SEC=60
             ENVEOF
 
+            # Docker создаёт ДИРЕКТОРИЮ на месте отсутствующего bind-mount файла,
+            # и бот падает с FileNotFoundError на plans.json. Чиним до up -d.
+            if [ -d plans.json ]; then
+              docker run --rm -v "$PWD":/w alpine rm -rf /w/plans.json
+            fi
+            [ -f plans.json ] || cp plans.example.json plans.json
+
             docker compose build
             docker compose up -d --force-recreate
             docker compose logs --tail=50 bot
