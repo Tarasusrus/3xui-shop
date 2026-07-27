@@ -31,6 +31,8 @@ requires = ["poetry-core"]
 build-backend = "poetry.core.masonry.api"
 
 [tool.pytest.ini_options]
+# strict: async-тест без маркера — это молча пропущенный тест, а не зелёный.
+asyncio_mode = "strict"
 markers = [
     "docker: требует поднятой тестовой панели (docker-compose.test.yml)",
 ]
