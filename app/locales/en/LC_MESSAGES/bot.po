@@ -704,6 +704,8 @@ msgstr ""
 "♾️ UNLIMITED\n"
 "✅ GUARANTEE AND TRIAL PERIOD\n"
 "👥 REFERRAL SYSTEM\n"
+"\n"
+"Our other projects: AI news — @iibezshuma, IT jobs — @job_radar_it\n"
 
 #: app/bot/routers/main_menu/keyboard.py:25
 msgid "referral:button:get_referred_trial"

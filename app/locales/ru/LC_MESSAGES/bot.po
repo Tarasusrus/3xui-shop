@@ -712,6 +712,9 @@ msgstr ""
 "♾️ БЕЗЛИМИТ\n"
 "✅ ГАРАНТИЯ И ПРОБНЫЙ ПЕРИОД\n"
 "👥 РЕФЕРАЛЬНАЯ СИСТЕМА\n"
+"\n"
+"Другие наши проекты: новости ИИ — @iibezshuma, IT-вакансии — "
+"@job_radar_it\n"
 
 #: app/bot/routers/main_menu/keyboard.py:25
 msgid "referral:button:get_referred_trial"
